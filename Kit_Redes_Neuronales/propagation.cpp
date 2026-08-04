@@ -162,8 +162,7 @@ void back_tanh_rnn(Eigen::Ref<const Eigen::MatrixXf> W_posterior,
 	// Calculate Gradients
 	
 	gradients_rnn(A_previous, A_past, D_current, G_current, GU_current, B_current);
-}
-		   
+}		   
 
 // Softmax Propagation
 
@@ -195,5 +194,29 @@ void back_softmax(Eigen::Ref<const Eigen::MatrixXf> A_current,
 	gradients(A_previous, D_current, G_current, B_current);
 }
 
+// Lineal Propagation
+
+void forward_lineal(Eigen::Ref<const Eigen::MatrixXf> W_current,
+		    Eigen::Ref<const Eigen::MatrixXf> b_current,
+		    Eigen::Ref<const Eigen::MatrixXf> A_previous,
+		    Eigen::Ref<Eigen::MatrixXf> A_current){
+		    
+	A_current.noalias() = A_previous * W_current;
+	A_current.rowwise() += b_current.row(0);    		    
+}
+
+void back_lineal(Eigen::Ref<const Eigen::MatrixXf> A_current,
+		 Eigen::Ref<const Eigen::MatrixXf> A_previous,
+		 Eigen::Ref<const Eigen::MatrixXf> A_expected,
+		 Eigen::Ref<Eigen::MatrixXf> D_current,
+		 Eigen::Ref<Eigen::MatrixXf> G_current,
+		 Eigen::Ref<Eigen::MatrixXf> B_current){
+		
+	D_current.noalias() = 2.0f * (A_current - A_expected);
+	
+	// Calculate Gradients
+	
+	gradients(A_previous, D_current, G_current, B_current);
+}
 }
 

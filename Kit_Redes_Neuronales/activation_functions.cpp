@@ -61,5 +61,4 @@ void softmax(Eigen::Ref<const Eigen::MatrixXf> Z,
 	
 	A.array().colwise() /= row.array();
 }
-
 }

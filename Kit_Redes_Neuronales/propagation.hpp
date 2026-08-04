@@ -61,7 +61,19 @@ void back_softmax(Eigen::Ref<const Eigen::MatrixXf> A_current,
 		  Eigen::Ref<Eigen::MatrixXf> D_current,
 		  Eigen::Ref<Eigen::MatrixXf> G_current,
 		  Eigen::Ref<Eigen::MatrixXf> B_current);
-
+		  
+// Lineal Propagation
+void forward_lineal(Eigen::Ref<const Eigen::MatrixXf> W_current,
+		    Eigen::Ref<const Eigen::MatrixXf> b_current,
+		    Eigen::Ref<const Eigen::MatrixXf> A_previous,
+		    Eigen::Ref<Eigen::MatrixXf> A_current);
+void back_lineal(Eigen::Ref<const Eigen::MatrixXf> A_current,
+		 Eigen::Ref<const Eigen::MatrixXf> A_previous,
+		 Eigen::Ref<const Eigen::MatrixXf> A_expected,
+		 Eigen::Ref<Eigen::MatrixXf> D_current,
+		 Eigen::Ref<Eigen::MatrixXf> G_current,
+		 Eigen::Ref<Eigen::MatrixXf> B_current);
+		  
 }
 
 
