@@ -1,5 +1,5 @@
 // Compilation:
-// g++ -std=c++17 -O3 -march=native -fopenmp -I /usr/include/eigen3 main.cpp ../Kit_Redes_Neuronales/*.cpp -o programa
+// g++ -std=c++17 -O3 -march=native -DNDEBUG -flto=auto -ffast-math -fopenmp -I /usr/include/eigen3 main.cpp ../Kit_Redes_Neuronales/*.cpp -o programa
 
 // Already Includes: cmath, Eigen/Dense, tuple, random
 
@@ -65,7 +65,7 @@ int main(){
 	archive.close();
 	
 	int number_rows = data_rows.size();
-	Eigen::MatrixXd dataset(number_rows, 785);
+	Eigen::MatrixXf dataset(number_rows, 785);
 	
 	for (int i = 0; i < number_rows; i++){
 		for (int j = 0; j < 785; j++){
@@ -74,8 +74,8 @@ int main(){
 		}
 	}
 	
-	Eigen::MatrixXd samples = dataset(Eigen::indexing::all, Eigen::seqN(0, 784));
-	Eigen::MatrixXd answers = dataset(Eigen::indexing::all, Eigen::seqN(784, 1));
+	Eigen::MatrixXf samples = dataset(Eigen::indexing::all, Eigen::seqN(0, 784));
+	Eigen::MatrixXf answers = dataset(Eigen::indexing::all, Eigen::seqN(784, 1));
 	
 	auto finish_dataset = std::chrono::high_resolution_clock::now();
 	
@@ -86,7 +86,7 @@ int main(){
 	// Define Number of Threads for Paralelization
 	
 	omp_set_dynamic(0);
-	Eigen::setNbThreads(4);
+	Eigen::setNbThreads(0);
 	
 	// Define Number of Neurons per Layer
 	
@@ -131,26 +131,26 @@ int main(){
 	
 	// Initialize Buffers
 	
-	Eigen::MatrixXd samples_batch_buffer(batch_size, input);
-	Eigen::MatrixXd A_expected_buffer = Eigen::MatrixXd::Zero(batch_size, output);
+	Eigen::MatrixXf samples_batch_buffer(batch_size, input);
+	Eigen::MatrixXf A_expected_buffer = Eigen::MatrixXf::Zero(batch_size, output);
 	
 	// Initialize Calculation Buffers
 	
-	Eigen::MatrixXd A1_buffer(batch_size, layer_1);
-	Eigen::MatrixXd A2_buffer(batch_size, layer_2);
-	Eigen::MatrixXd A3_buffer(batch_size, output);
+	Eigen::MatrixXf A1_buffer(batch_size, layer_1);
+	Eigen::MatrixXf A2_buffer(batch_size, layer_2);
+	Eigen::MatrixXf A3_buffer(batch_size, output);
 
-	Eigen::MatrixXd D1_buffer(batch_size, layer_1);
-	Eigen::MatrixXd D2_buffer(batch_size, layer_2);
-	Eigen::MatrixXd D3_buffer(batch_size, output);
+	Eigen::MatrixXf D1_buffer(batch_size, layer_1);
+	Eigen::MatrixXf D2_buffer(batch_size, layer_2);
+	Eigen::MatrixXf D3_buffer(batch_size, output);
 
-	Eigen::MatrixXd G1(input, layer_1);
-	Eigen::MatrixXd G2(layer_1, layer_2);
-	Eigen::MatrixXd G3(layer_2, output);
+	Eigen::MatrixXf G1(input, layer_1);
+	Eigen::MatrixXf G2(layer_1, layer_2);
+	Eigen::MatrixXf G3(layer_2, output);
 	
-	Eigen::MatrixXd B1(1, layer_1);
-	Eigen::MatrixXd B2(1, layer_2);
-	Eigen::MatrixXd B3(1, output);
+	Eigen::MatrixXf B1(1, layer_1);
+	Eigen::MatrixXf B2(1, layer_2);
+	Eigen::MatrixXf B3(1, output);
 	
 	// Start Training
 	
@@ -183,6 +183,7 @@ int main(){
 			auto D2 = D2_buffer.topRows(current_batch_size);
 			auto D3 = D3_buffer.topRows(current_batch_size);
 		
+		
 			#pragma omp parallel for
 			for (int i = 0; i < current_batch_size; i++){
 			
@@ -191,6 +192,7 @@ int main(){
 			
 			A_expected.setZero();
 			
+			#pragma omp parallel for
 			for (int i = 0; i < current_batch_size; i++){
 			
 				int original_indice = indices[indice + i];
