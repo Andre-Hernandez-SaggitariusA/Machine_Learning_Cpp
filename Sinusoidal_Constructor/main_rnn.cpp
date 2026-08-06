@@ -27,13 +27,14 @@ int main(){
 	
 	// Create DataSet
 	
-	int time_steps = 30;
-	int number_samples = 50000;
+	int time_steps = 50;
+	int number_samples = 500000;
 	float dx = 0.05f;
 	
 	Eigen::MatrixXf samples(number_samples, time_steps);
 	Eigen::MatrixXf answers(number_samples, 1);
 	
+	#pragma omp parallel for
 	for (int i = 0; i < number_samples; i++){
 	
 		float phase = phase_dist(generator);
@@ -53,13 +54,15 @@ int main(){
 	// Define Number of Threads for Paralelization
 	
 	omp_set_dynamic(0);
-	Eigen::setNbThreads(0);
+	omp_set_num_threads(1);
+
+	Eigen::setNbThreads(omp_get_num_procs());
 	
 	// Define Number of Neurons per Layer
 	
 	int input = 1;
-	int layer_1 = 128;
-	int layer_2 = 64;
+	int layer_1 = 16;
+	int layer_2 = 8;
 	int output = 1;
 	
 	// Initialize Weights and bias
@@ -76,7 +79,7 @@ int main(){
 	
 	// Define Batch Size
 	
-	int batch_size = 32;
+	int batch_size = 512;
 	
 	// Define Learning Parameters
 	
