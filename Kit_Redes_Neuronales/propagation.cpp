@@ -5,7 +5,7 @@ namespace propagation {
 
 namespace {
 
-constexpr double alpha = 0.01;
+constexpr float alpha = 0.01f;
 
 inline void forward(Eigen::Ref<const Eigen::MatrixXf> W_current,
 		    Eigen::Ref<const Eigen::MatrixXf> b_current,
@@ -23,19 +23,31 @@ inline void forward_rnn(Eigen::Ref<const Eigen::MatrixXf> W_current,
 			Eigen::Ref<const Eigen::MatrixXf> A_past,
 			Eigen::Ref<Eigen::MatrixXf> Z_current){
 			
-	Z_current.noalias() = A_previous * W_current + A_past * U_current;
+	Z_current.noalias() = A_previous * W_current;
+	Z_current.noalias() += A_past * U_current;
+	
 	Z_current.rowwise() += b_current.row(0);			
+}
+
+inline void forward_rnn_projected(Eigen::Ref<const Eigen::MatriXf> A_projection,
+				  Eigen::Ref<const Eigen::MatrixXf> U_current,
+				  Eigen::Ref<const Eigen::MatrixXf> b_current,
+				  Eigen::Ref<const Eigen::MatrixXf> A_past,
+				  Eigen::Ref<const Eigen::MatrixXf> Z_current){
+
+	Z_current.noalias() = A_past * U_current;
+	Z_current += A_projection;
+	
+	Z_current.rowwise() += b_current.row(0);
 }
 
 inline void gradients(Eigen::Ref<const Eigen::MatrixXf> A_previous,
 		      Eigen::Ref<const Eigen::MatrixXf> D_current,
 		      Eigen::Ref<Eigen::MatrixXf> G_current,
 		      Eigen::Ref<Eigen::MatrixXf> B_current){
-		      
-	const double inv_batch_size = 1.0 / static_cast<double>(A_previous.rows());
 	
-	G_current.noalias() = inv_batch_size * (A_previous.transpose() * D_current);
-	B_current = D_current.colwise().mean();      
+	G_current.noalias() = A_previous.transpose() * D_current;
+	B_current = D_current.colwise().sum();      
 }
 
 inline void gradients_rnn(Eigen::Ref<const Eigen::MatrixXf> A_previous,
@@ -45,11 +57,9 @@ inline void gradients_rnn(Eigen::Ref<const Eigen::MatrixXf> A_previous,
 			  Eigen::Ref<Eigen::MatrixXf> GU_current,
 			  Eigen::Ref<Eigen::MatrixXf> B_current){
 			  
-	const double inv_batch_size = 1.0 / static_cast<double>(A_previous.rows());
-	
-	G_current.noalias() += inv_batch_size * (A_previous.transpose() * D_current);
-	GU_current.noalias() += inv_batch_size * (A_past.transpose() * D_current);
-	B_current += D_current.colwise().mean();  
+	G_current.noalias() += A_previous.transpose() * D_current;
+	GU_current.noalias() += A_past.transpose() * D_current;
+	B_current += D_current.colwise().sum();  
 }
 }
 
@@ -116,7 +126,7 @@ void back_leaky_relu(Eigen::Ref<const Eigen::MatrixXf> W_posterior,
 	
 	// Leaky ReLu Derivative Function
 	
-	D_current.array() *= (A_current.array() > 0.0).select(A_current.array() * 0.0 + 1.0, A_current.array() * 0.0 + alpha);
+	D_current.array() *= (A_current.array() > 0.0f).cast<float>() * (1.0f - alpha) + alpha);
 	
 	// Calculate Gradients
 	
@@ -138,7 +148,22 @@ void forward_tanh_rnn(Eigen::Ref<const Eigen::MatrixXf> W_current,
 	
 	// Tanh Function
 	
-	activation::tanh(A_current, A_current);		      
+	activation::tanh(A_current, A_current);    
+}
+
+void forward_tanh_rnn_projected(Eigen::Ref<const Eigen::MatrixXf> A_projection,
+		      		Eigen::Ref<const Eigen::MatrixXf> U_current,
+		      		Eigen::Ref<const Eigen::MatrixXf> b_current,
+		      		Eigen::Ref<const Eigen::MatrixXf> A_past,
+		      		Eigen::Ref<Eigen::MatrixXf> A_current){
+		
+	// Calculate Z current
+	
+	forward_rnn_projected(W_current, U_current, b_current, A_previous, A_past, A_current);
+	
+	// Tanh Function
+	
+	activation::tanh(A_current, A_current);    
 }
 
 void back_tanh_rnn(Eigen::Ref<const Eigen::MatrixXf> W_posterior,
@@ -153,11 +178,12 @@ void back_tanh_rnn(Eigen::Ref<const Eigen::MatrixXf> W_posterior,
 		   Eigen::Ref<Eigen::MatrixXf> GU_current,
 		   Eigen::Ref<Eigen::MatrixXf> B_current){
 		   
-	D_current.noalias() = D_posterior * W_posterior.transpose() + D_future * U_current.transpose();
+	D_current.noalias() = D_posterior * W_posterior.transpose();
+	D_current.noalias() += D_future * U_current.transpose();
 	
 	// Tanh Derivative Function
 	
-	D_current.array() *= 1 - A_current.array().square();
+	D_current.array() *= 1.0f - A_current.array().square();
 	
 	// Calculate Gradients
 	
@@ -187,7 +213,7 @@ void back_softmax(Eigen::Ref<const Eigen::MatrixXf> A_current,
 		  Eigen::Ref<Eigen::MatrixXf> G_current,
 		  Eigen::Ref<Eigen::MatrixXf> B_current){
 	
-	D_current.noalias() = A_current - A_expected;
+	D_current = A_current - A_expected;
 	
 	// Calculate gradients
 	
@@ -212,7 +238,7 @@ void back_lineal(Eigen::Ref<const Eigen::MatrixXf> A_current,
 		 Eigen::Ref<Eigen::MatrixXf> G_current,
 		 Eigen::Ref<Eigen::MatrixXf> B_current){
 		
-	D_current.noalias() = 2.0f * (A_current - A_expected);
+	D_current = 2.0f * (A_current - A_expected);
 	
 	// Calculate Gradients
 	

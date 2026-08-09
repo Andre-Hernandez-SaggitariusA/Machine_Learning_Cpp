@@ -12,79 +12,204 @@
 #include <chrono>
 #include <iostream>
 #include <fstream>
+#include <sstream>
+#include <string>
+#include <filesystem>
 
-int main(){
+// Define Global Parameters
 
-	constexpr float pi = 3.14159265358979323846f;
+// Define Pi value
 
-	// Generate rd Generator
+constexpr float pi = 3.14159265358979323846f;
+
+// Define Dataset Parameters
+
+constexpr int time_steps = 50;
+constexpr int number_samples = 50000;
+constexpr float dx = 0.05f;
+
+// Define Number of Neurons per Layer
+
+constexpr int input = 1;
+constexpr int layer_1 = 32;
+constexpr int layer_2 = 16;
+constexpr int output = 1;
+
+// Define Number of Epochs
 	
-	std::mt19937 generator(42);
-	std::uniform_real_distribution<float> phase_dist(0.0f, 2.0f * pi);
-	std::uniform_real_distribution<float> noise(-0.0005f, 0.0005f);
-	std::uniform_real_distribution<float> multy_val(0.0f, 1.0f);
-	std::uniform_real_distribution<float> multx_val(0.0f, 2.0f);
+constexpr int epochs = 500;
+	
+// Define Batch Size
+	
+constexpr int batch_size = 1024;
+	
+// Define Learning Parameters
+	
+constexpr float learning_rate_base = 0.001f;
+constexpr float learning_rate = learning_rate_base;
+
+// Define Weights and Bias
+	
+inline Eigen::MatrixXf W1, W2, W3;
+inline Eigen::MatrixXf U1, U2;
+inline Eigen::MatrixXf b1, b2, b3;
+inline Eigen::MatrixXf unused_1, unused_2;
+
+void parallel_parameters(){
+
+	// Define Number of Threads for Paralelization
+	
+	const int num_threads = omp_get_num_procs();
+	
+	omp_set_dynamic(0);
+	
+	omp_set_num_threads(num_threads);
+	Eigen::setNbThreads(4);
+}
+
+void create_dataset(Eigen::Ref<Eigen::MatrixXf> samples,
+		    Eigen::Ref<Eigen::MatrixXf> answers){
+	
+	#pragma omp parallel
+	{
+	
+		const int tid = omp_get_thread_num();
+		
+		// Initialize Random Generator
+		
+		std::mt19937 data_generator(123u + tid);
+		
+		std::uniform_real_distribution<float> phase_distance(0.0f, 2.0f * pi);
+		std::uniform_real_distribution<float> noise(-0.005f, 0.005f);
+		std::uniform_real_distribution<float> multy_value(0.0f, 1.0f);
+		std::uniform_real_distribution<float> multx_value(0.0f, 1.0f);
+		
+		#pragma omp for
+		for (Eigen::Index i = 0; i < number_samples; i++){
+		
+			float phase = phase_distance(data_generator);
+			float multx = multx_value(data_generator);
+			
+			for (Eigen::Index t = 0; t < time_steps; t++){
+			
+				float x = t * dx;
+				samples(i, t) = std::sin(x + phase) + noise(data_generator);
+			}
+			
+			float xf = time_steps * dx;
+			answers(i, 0) = std::sin(xf + phase);
+		}
+	}	    
+}
+
+void save_values(std::ofstream& archive, const std::string& Name, Eigen::Ref<const Eigen::MatrixXf> Matrix){
+	
+	archive << Name << "\n";
+		
+	for (Eigen::Index j = 0; j < Matrix.rows(); j++){
+		for (Eigen::Index i = 0; i < Matrix.cols(); i++){
+		
+			archive << Matrix(j, i);
+			
+			if (i < Matrix.cols() - 1){
+				
+				archive << ',';
+			}
+		}
+		
+		archive << "\n";
+	}
+	archive << "\n";
+}	
+
+Eigen::MatrixXf load_values(std::ifstream& archive, int rows, int cols){
+	
+	Eigen::MatrixXf Matrix(rows, cols);
+	
+	std::string line;
+	
+	for (int j = 0; j < rows; j++){
+	
+		std::getline(archive, line);
+		
+		std::stringstream ss(line);
+		std::string value;
+		
+		for (int i = 0; i < cols; i++){
+			
+			std::getline(ss, value, ',');
+			
+			Matrix(j, i) = std::stof(value);
+		}
+	}
+
+	return Matrix;
+}
+
+void training(){
+
+	// Define Number of Threads for Paralelization
+	
+	parallel_parameters();
+	
+	// Define Shuffle Random Generator
+	
+	std::mt19937 shuffle_generator(123);
 	
 	// Create DataSet
-	
-	int time_steps = 50;
-	int number_samples = 500000;
-	float dx = 0.05f;
 	
 	Eigen::MatrixXf samples(number_samples, time_steps);
 	Eigen::MatrixXf answers(number_samples, 1);
 	
-	#pragma omp parallel for
-	for (int i = 0; i < number_samples; i++){
-	
-		float phase = phase_dist(generator);
-		float multy = multy_val(generator);
-		float multx = multx_val(generator);
-		
-		for (int t = 0; t < time_steps; t++){
-		
-			float x = t * dx;
-			samples(i, t) = std::sin(x + phase) + noise(generator);
-		}
-		
-		float xf = time_steps * dx;
-		answers(i, 0) = std::sin(xf + phase);
-	}
-	
-	// Define Number of Threads for Paralelization
-	
-	omp_set_dynamic(0);
-	omp_set_num_threads(1);
-
-	Eigen::setNbThreads(omp_get_num_procs());
-	
-	// Define Number of Neurons per Layer
-	
-	int input = 1;
-	int layer_1 = 16;
-	int layer_2 = 8;
-	int output = 1;
+	create_dataset(samples, answers);
 	
 	// Initialize Weights and bias
 	
-	auto [W1, b1] = init::init_xavier(input, layer_1);
-	auto [U1, unused_b1] = init::init_xavier(layer_1, layer_1);
-	auto [W2, b2] = init::init_xavier(layer_1, layer_2);
-	auto [U2, unused_b2] = init::init_xavier(layer_2, layer_2);
-	auto [W3, b3] = init::init_xavier(layer_2, output);
+	if (std::filesystem::exists("values.csv")){
+		
+		std::ifstream archive("values.csv");
+		
+		std::string line;
+		
+		std::getline(archive, line);
+		W1 = load_values(archive, input, layer_1);
+		std::getline(archive, line);
+		
+		std::getline(archive, line);
+		W2 = load_values(archive, layer_1, layer_2);
+		std::getline(archive, line);
+		
+		std::getline(archive, line);
+		W3 = load_values(archive, layer_2, output);
+		std::getline(archive, line);
+		
+		std::getline(archive, line);
+		U1 = load_values(archive, layer_1, layer_1);
+		std::getline(archive, line);
+		
+		std::getline(archive, line);
+		U2 = load_values(archive, layer_2, layer_2);
+		std::getline(archive, line);
+		
+		std::getline(archive, line);
+		b1 = load_values(archive, 1, layer_1);
+		std::getline(archive, line);
+		
+		std::getline(archive, line);
+		b2 = load_values(archive, 1, layer_2);
+		std::getline(archive, line);
+		
+		std::getline(archive, line);
+		b3 = load_values(archive, 1, output);		
+	}
+	else{
 	
-	// Define Number of Epochs
-	
-	int epochs = 200;
-	
-	// Define Batch Size
-	
-	int batch_size = 512;
-	
-	// Define Learning Parameters
-	
-	float learning_rate_base = 0.001f;
-	float learning_rate = learning_rate_base; //* std::sqrt(batch_size);
+		std::tie(W1, b1) = init::init_xavier(input, layer_1);
+		std::tie(U1, unused_1) = init::init_xavier(layer_1, layer_1);
+		std::tie(W2, b2) = init::init_xavier(layer_1, layer_2);
+		std::tie(U2, unused_2) = init::init_xavier(layer_2, layer_2);
+		std::tie(W3, b3) = init::init_xavier(layer_2, output);
+	}
 	
 	// Define Data Empty Lists
 	
@@ -136,13 +261,18 @@ int main(){
     		H2_buffer.emplace_back(batch_size, layer_2);
 	}
 	
+	// Define Chrono
+	
+	double total_forward_ms = 0.0;
+	double total_backward_ms = 0.0;
+	
 	// Start Training
 	
 	for (int epoch = 0; epoch < epochs; epoch++){
 	
 		double cost = 0.0;
 		
-		std::shuffle(indices.begin(), indices.end(), generator);
+		std::shuffle(indices.begin(), indices.end(), shuffle_generator);
 	
 		for (int indice = 0; indice < number_samples; indice += batch_size){
 		
@@ -156,11 +286,11 @@ int main(){
 			auto A3 = A3_buffer.topRows(current_batch_size);
 			auto D3 = D3_buffer.topRows(current_batch_size);
 		
-			auto D1_future = D1_future_buffer.topRows(current_batch_size);
-			auto D2_future = D2_future_buffer.topRows(current_batch_size);
+			Eigen::MatrixXf* D1_future_ptr = &D1_future_buffer;
+			Eigen::MatrixXf* D2_future_ptr = &D2_future_buffer;
 			
-			auto D1_current = D1_current_buffer.topRows(current_batch_size);
-			auto D2_current = D2_current_buffer.topRows(current_batch_size);
+			Eigen::MatrixXf* D1_current_ptr = &D1_current_buffer;
+			Eigen::MatrixXf* D2_current_ptr = &D2_current_buffer;
 			
 			auto D_output_t = D_output_t_buffer.topRows(current_batch_size);
 			
@@ -175,6 +305,8 @@ int main(){
 			H2_buffer[0].topRows(current_batch_size).setZero();
 			
 			// Forward Propagation
+			
+			auto start_forward = std::chrono::high_resolution_clock::now();
 			
 			for (int t = 0; t < time_steps; t++){
 			
@@ -205,6 +337,10 @@ int main(){
 			
 			propagation::forward_lineal(W3, b3, H2_final, A3);
 			
+			auto end_forward = std::chrono::high_resolution_clock::now();
+			
+			total_forward_ms += std::chrono::duration<double, std::milli>(end_forward - start_forward).count();
+			
 			// Loss Calculation
 			
 			double batch_loss = (A3 - A_expected).squaredNorm();
@@ -213,6 +349,8 @@ int main(){
 			// Back Propagation
 			
 			// Layer 3 - Layer 2
+			
+			auto start_backward = std::chrono::high_resolution_clock::now();
 			
 			propagation::back_lineal(A3, H2_final, A_expected, D3, G3, B3);
 			
@@ -229,8 +367,8 @@ int main(){
 			
 			// Empty D Matrix
 			
-			D1_future.setZero();
-			D2_future.setZero();
+			D1_future_ptr->topRows(current_batch_size).setZero();
+			D2_future_ptr->topRows(current_batch_size).setZero();
 			
 			D_output_t.setZero();
 			
@@ -250,11 +388,20 @@ int main(){
 				auto H1_current = H1_buffer[t+1].topRows(current_batch_size);
 				auto H2_current = H2_buffer[t+1].topRows(current_batch_size);
 				
+				// Define D buffers
+				
+				auto D1_future = D1_future_ptr->topRows(current_batch_size);
+				auto D2_future = D2_future_ptr->topRows(current_batch_size);
+				
+				auto D1_current = D1_current_ptr->topRows(current_batch_size);
+				auto D2_current = D2_current_ptr->topRows(current_batch_size);
+				
 				if (t == time_steps - 1){
 					
 					D_output_t = D3;
 				}
-				else{
+				
+				if (t == time_steps - 2){
 				
 					D_output_t.setZero();
 				}
@@ -269,26 +416,28 @@ int main(){
 				
 				// Update Future
 				
-				D2_future = D2_current;
-				D1_future = D1_current;	
+				std::swap(D2_future_ptr, D2_current_ptr);
+				std::swap(D1_future_ptr, D1_current_ptr);	
 			}
 		
+			auto end_backward = std::chrono::high_resolution_clock::now();
+			
+			total_backward_ms += std::chrono::duration<double, std::milli>(end_backward - start_backward).count();
+			
 			// Update Weights and bias
 			
-			W1 -= learning_rate * G1;
-			W2 -= learning_rate * G2;
-			W3 -= learning_rate * G3;
+			const float inv_batch_size = 1.0f / static_cast<float>(current_batch_size);
 			
-			U1 -= learning_rate * GU1;
-			U2 -= learning_rate * GU2;
+			W1 -= learning_rate * G1 * inv_batch_size;
+			W2 -= learning_rate * G2 * inv_batch_size;
+			W3 -= learning_rate * G3 * inv_batch_size;
 			
-			b1 -= learning_rate * B1;
-			b2 -= learning_rate * B2;
-			b3 -= learning_rate * B3;
+			U1 -= learning_rate * GU1 * inv_batch_size;
+			U2 -= learning_rate * GU2 * inv_batch_size;
 			
-			
-			
-			
+			b1 -= learning_rate * B1 * inv_batch_size;
+			b2 -= learning_rate * B2 * inv_batch_size;
+			b3 -= learning_rate * B3 * inv_batch_size;			
 		}
 	
 	costs.push_back(cost / number_samples);
@@ -297,10 +446,34 @@ int main(){
 	std::cout << "Cost: " << cost / number_samples << std::endl;
 	}
 	
+	std::cout << "Forward Time: " << total_forward_ms << std::endl;
+	std::cout << "Backward Time: " << total_backward_ms << std::endl;
+	
+	// Save Values
+	
+	std::ofstream archive("values.csv");
+	
+	if (!archive.is_open()){
+	
+		std::cout << "Error" << std::endl;
+	}
+	
+	save_values(archive, "W1", W1);
+	save_values(archive, "W2", W2);
+	save_values(archive, "W3", W3);
+	save_values(archive, "U1", U1);
+	save_values(archive, "U2", U2);
+	save_values(archive, "b1", b1);
+	save_values(archive, "b2", b2);
+	save_values(archive, "b3", b3);
+}
+
+void testing(){
+
 	// Test Phase
 	
-	float test_phase = 0.84f;
-	int points_to_generate = 500;
+	float test_phase = 0.53f;
+	int points_to_generate = 1000;
 
 	Eigen::VectorXf generated(time_steps + points_to_generate);
 	Eigen::VectorXf expected(time_steps + points_to_generate);
@@ -378,9 +551,6 @@ int main(){
 		indice_gen++;
 		
 		generated(indice_gen) = A3(0, 0);
-		
-		std::cout << "Expected: " << expected(indice_gen) << std::endl;
-		std::cout << "Prediction: " << A3(0, 0) << std::endl;
 	}
 	
 	std::ofstream file("results.csv");
@@ -395,21 +565,24 @@ int main(){
 	}
 	
 	file.close();
+}
 
+int main(){
 	
+	auto start = std::chrono::high_resolution_clock::now();
 	
+	for (int i = 0; i < 1; i++){
 	
+		training();
+	}
 	
+	auto end = std::chrono::high_resolution_clock::now();
+			
+	float total = std::chrono::duration<double, std::milli>(end - start).count();
 	
+	std::cout << "Training Time: " << total << std::endl;
 	
+	testing();
 	
-	
-	
-	
-	
-	
-	
-	
-
 	return 0;
 }

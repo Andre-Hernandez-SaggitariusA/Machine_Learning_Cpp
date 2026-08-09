@@ -13,10 +13,10 @@ void sigmoid_derivative(Eigen::Ref<const Eigen::MatrixXf> A,
 // Leaky ReLu Function
 void leaky_relu(Eigen::Ref<const Eigen::MatrixXf> Z,
 		Eigen::Ref<Eigen::MatrixXf> A,
-		double alpha);
+		float alpha);
 void leaky_relu_derivative(Eigen::Ref<const Eigen::MatrixXf> Z,
 			   Eigen::Ref<Eigen::MatrixXf> Z_derivative,
-			   double alpha);
+			  float alpha);
 
 // Tanh Function
 void tanh(Eigen::Ref<const Eigen::MatrixXf> Z,

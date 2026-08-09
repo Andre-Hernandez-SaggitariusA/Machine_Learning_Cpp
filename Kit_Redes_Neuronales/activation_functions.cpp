@@ -7,7 +7,7 @@ namespace activation {
 void sigmoid(Eigen::Ref<const Eigen::MatrixXf> Z,
 	     Eigen::Ref<Eigen::MatrixXf> A){
 	
-	A.array() = 1 / (1 + (-Z.array()).exp());
+	A.array() = 1.0f / (1.0f + (-Z.array()).exp());
 }
 
 void sigmoid_derivative(Eigen::Ref<const Eigen::MatrixXf> A,
@@ -20,16 +20,16 @@ void sigmoid_derivative(Eigen::Ref<const Eigen::MatrixXf> A,
 
 void leaky_relu(Eigen::Ref<const Eigen::MatrixXf> Z,
 		Eigen::Ref<Eigen::MatrixXf> A,
-		double alpha){
+		float alpha){
 
-	A.array() = (Z.array() > 0.0).select(Z.array(), alpha * Z.array());
+	A.array() = (Z.array() > 0.0f).select(Z.array(), alpha * Z.array());
 }
 
 void leaky_relu_derivative(Eigen::Ref<const Eigen::MatrixXf> A,
 			   Eigen::Ref<Eigen::MatrixXf> Z_derivative,
-			   double alpha){
+			   float alpha){
 	
-	Z_derivative.array() = (A.array() > 0.0).select(A.array() * 0.0 + 1.0, A.array() * 0.0 + alpha);
+	Z_derivative.array() = (A.array() > 0.0f).cast<float>() * (1.0f - alpha) + alpha;
 }
 
 // Tanh Function
