@@ -38,11 +38,6 @@ void forward_tanh_rnn(Eigen::Ref<const Eigen::MatrixXf> W_current,
 		      Eigen::Ref<const Eigen::MatrixXf> A_previous,
 		      Eigen::Ref<const Eigen::MatrixXf> A_past,
 		      Eigen::Ref<Eigen::MatrixXf> A_current);
-void forward_tanh_rnn_projected(Eigen::Ref<const Eigen::MatrixXf> A_projection,
-		      		Eigen::Ref<const Eigen::MatrixXf> U_current,
-		      		Eigen::Ref<const Eigen::MatrixXf> b_current,
-		      		Eigen::Ref<const Eigen::MatrixXf> A_past,
-		      		Eigen::Ref<Eigen::MatrixXf> A_current);
 void back_tanh_rnn(Eigen::Ref<const Eigen::MatrixXf> W_posterior,
 		   Eigen::Ref<const Eigen::MatrixXf> U_current,
 		   Eigen::Ref<const Eigen::MatrixXf> D_posterior,

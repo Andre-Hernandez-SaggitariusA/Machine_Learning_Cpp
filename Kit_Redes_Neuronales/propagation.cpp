@@ -29,18 +29,6 @@ inline void forward_rnn(Eigen::Ref<const Eigen::MatrixXf> W_current,
 	Z_current.rowwise() += b_current.row(0);			
 }
 
-inline void forward_rnn_projected(Eigen::Ref<const Eigen::MatriXf> A_projection,
-				  Eigen::Ref<const Eigen::MatrixXf> U_current,
-				  Eigen::Ref<const Eigen::MatrixXf> b_current,
-				  Eigen::Ref<const Eigen::MatrixXf> A_past,
-				  Eigen::Ref<const Eigen::MatrixXf> Z_current){
-
-	Z_current.noalias() = A_past * U_current;
-	Z_current += A_projection;
-	
-	Z_current.rowwise() += b_current.row(0);
-}
-
 inline void gradients(Eigen::Ref<const Eigen::MatrixXf> A_previous,
 		      Eigen::Ref<const Eigen::MatrixXf> D_current,
 		      Eigen::Ref<Eigen::MatrixXf> G_current,
@@ -126,7 +114,7 @@ void back_leaky_relu(Eigen::Ref<const Eigen::MatrixXf> W_posterior,
 	
 	// Leaky ReLu Derivative Function
 	
-	D_current.array() *= (A_current.array() > 0.0f).cast<float>() * (1.0f - alpha) + alpha);
+	D_current.array() *= (A_current.array() > 0.0f).cast<float>() * (1.0f - alpha) + alpha;
 	
 	// Calculate Gradients
 	
@@ -145,21 +133,6 @@ void forward_tanh_rnn(Eigen::Ref<const Eigen::MatrixXf> W_current,
 	// Calculate Z current
 	
 	forward_rnn(W_current, U_current, b_current, A_previous, A_past, A_current);
-	
-	// Tanh Function
-	
-	activation::tanh(A_current, A_current);    
-}
-
-void forward_tanh_rnn_projected(Eigen::Ref<const Eigen::MatrixXf> A_projection,
-		      		Eigen::Ref<const Eigen::MatrixXf> U_current,
-		      		Eigen::Ref<const Eigen::MatrixXf> b_current,
-		      		Eigen::Ref<const Eigen::MatrixXf> A_past,
-		      		Eigen::Ref<Eigen::MatrixXf> A_current){
-		
-	// Calculate Z current
-	
-	forward_rnn_projected(W_current, U_current, b_current, A_previous, A_past, A_current);
 	
 	// Tanh Function
 	

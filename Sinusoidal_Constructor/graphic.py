@@ -10,6 +10,6 @@ predicted = df["generated"].to_numpy()
 
 plt.plot(x, expected, linestyle="--")
 plt.plot(x, predicted)
-plt.axvline(x=30*0.05, color="red", linestyle="--")
+plt.axvline(x=50*0.05, color="red", linestyle="--")
 plt.grid(True)
 plt.show()
