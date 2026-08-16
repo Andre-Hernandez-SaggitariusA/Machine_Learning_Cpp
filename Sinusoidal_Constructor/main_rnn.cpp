@@ -49,6 +49,7 @@ constexpr int batch_size = 256;
 // Define Learning Parameters
 	
 constexpr float learning_rate_base = 0.001f;
+constexpr float learning_rate = learning_rate_base;
 
 // Define Weights and Bias
 	
@@ -100,7 +101,7 @@ void create_dataset(Eigen::Ref<Eigen::MatrixXf> samples,
 		
 		std::mt19937 data_generator(123u + tid);
 		
-		std::uniform_real_distribution<float> noise(-0.001f, 0.001f);
+		std::uniform_real_distribution<float> noise(-0.0000f, 0.0000f);
 		
 		#pragma omp for
 		for (Eigen::Index i = 0; i < number_samples; i++){
@@ -320,8 +321,6 @@ void training(){
 		
 		auto start_epoch = std::chrono::high_resolution_clock::now();
 		
-		float learning_rate = learning_rate_base /  (1.0f + 0.02f * static_cast<float>(epoch));;
-		
 		double cost = 0.0;
 		
 		std::shuffle(indices.begin(), indices.end(), shuffle_generator);
@@ -332,7 +331,7 @@ void training(){
 			
 			// Define current batch size for buffers
 			
-			auto samples_batch = samples_batch_buffer.topRows(current_batch_size);
+			Eigen::MatrixXf samples_batch = samples_batch_buffer.topRows(current_batch_size);
 			auto A_expected = A_expected_buffer.topRows(current_batch_size);
 			
 			auto A4 = A4_buffer.topRows(current_batch_size);
@@ -352,7 +351,14 @@ void training(){
 			for (int i = 0; i < current_batch_size; i++){
 			
 				samples_batch.row(i) = samples.row(indices[indice + i]);
-				A_expected(i, 0) = answers(indices[indice + i], 0);
+			}
+			
+			for (int roll = 0; roll < rollout; roll++){
+			
+			#pragma omp parallel for
+			for (int i = 0; i < current_batch_size; i++){
+			
+				A_expected(i, 0) = answers(indices[indice + i], roll);
 			}
 			
 			H1_buffer[0].topRows(current_batch_size).setZero();
@@ -367,7 +373,7 @@ void training(){
 			
 				// Define Pixels to Evaluate
 				
-				auto X_t = samples_batch.middleCols(t * input, input);
+				auto X_t = samples_batch.middleCols((t + roll) * input, input);
 				
 				// Define H buffers
 				
@@ -443,7 +449,7 @@ void training(){
 			
 				// Define Pixels to Evaluate
 				
-				auto X_t = samples_batch.middleCols(t * input, input);
+				auto X_t = samples_batch.middleCols((t + roll) * input, input);
 				
 				// Define H buffers
 				
@@ -516,9 +522,14 @@ void training(){
 			b3 -= learning_rate * B3 * inv_batch_size;
 			b4 -= learning_rate * B4 * inv_batch_size;
 			
+			samples_batch.conservativeResize(Eigen::NoChange, samples_batch.cols() + 1);
+			samples_batch.col(samples_batch.cols() - 1) << A4;
+			
 			auto end_epoch = std::chrono::high_resolution_clock::now();
 			
 			double total_epoch_ms = std::chrono::duration<double, std::milli>(end_epoch - start_epoch).count();
+			
+			}
 		}
 	
 		auto end_epoch = std::chrono::high_resolution_clock::now();
@@ -679,7 +690,7 @@ void testing(){
 		
 		int start = indice_gen - time_steps + 1;
 		
-		Eigen::VectorXf sample_generated = expected.segment(start, time_steps);
+		Eigen::VectorXf sample_generated = generated.segment(start, time_steps);
 		
 		H1t_buffer[0].setZero();
 		H2t_buffer[0].setZero();
